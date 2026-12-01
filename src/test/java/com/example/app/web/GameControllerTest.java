@@ -5,19 +5,25 @@ import com.example.app.service.GameService;
 import com.example.app.web.dto.GameCardDto;
 import com.example.app.web.dto.GameDetailDto;
 import com.example.app.web.dto.GameRequest;
+import com.example.app.web.dto.PageDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -213,5 +219,69 @@ class GameControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Game with id 999 not found"));
+    }
+
+    // ---------- Модуль 2: GET /page ----------
+
+    @Test
+    void page_returnsPageDtoWithContentAndMetadata() throws Exception {
+        PageDto<GameCardDto> page = new PageDto<>(
+                List.of(new GameCardDto(1L, "Witcher 3", "RPG", new BigDecimal("399.00"), "/w.jpg")),
+                0, 10, 30, 3);
+        when(service.findPage(isNull(), any(Pageable.class))).thenReturn(page);
+
+        mockMvc.perform(get("/api/games/page"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].title").value("Witcher 3"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(30))
+                .andExpect(jsonPath("$.totalPages").value(3));
+    }
+
+    @Test
+    void page_queryParamsAreConvertedToPageable() throws Exception {
+        when(service.findPage(eq("RPG"), any(Pageable.class)))
+                .thenReturn(new PageDto<>(List.of(), 1, 5, 0, 0));
+
+        mockMvc.perform(get("/api/games/page")
+                        .param("genre", "RPG")
+                        .param("page", "1")
+                        .param("size", "5")
+                        .param("sort", "price,desc"))
+                .andExpect(status().isOk());
+
+        // перевіряємо, що Spring зібрав Pageable саме з ?page=&size=&sort=
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(service).findPage(eq("RPG"), captor.capture());
+        Pageable pageable = captor.getValue();
+        assertThat(pageable.getPageNumber()).isEqualTo(1);
+        assertThat(pageable.getPageSize()).isEqualTo(5);
+        assertThat(pageable.getSort().getOrderFor("price"))
+                .isNotNull()
+                .extracting(Sort.Order::getDirection)
+                .isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void page_withoutParams_usesDefaults_page0_size10_sortById() throws Exception {
+        when(service.findPage(isNull(), any(Pageable.class)))
+                .thenReturn(new PageDto<>(List.of(), 0, 10, 0, 0));
+
+        mockMvc.perform(get("/api/games/page")).andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(service).findPage(isNull(), captor.capture());
+        assertThat(captor.getValue().getPageNumber()).isZero();
+        assertThat(captor.getValue().getPageSize()).isEqualTo(10);
+        assertThat(captor.getValue().getSort().getOrderFor("id")).isNotNull();
+    }
+
+    @Test
+    void count_withoutGenre_returns400WithErrorBody() throws Exception {
+        mockMvc.perform(get("/api/games/count"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Required parameter 'genre' is missing"));
     }
 }

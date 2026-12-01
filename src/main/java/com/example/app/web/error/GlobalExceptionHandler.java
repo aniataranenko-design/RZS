@@ -1,9 +1,12 @@
 package com.example.app.web.error;
 
 import com.example.app.exception.GameNotFoundException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,5 +52,24 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return ErrorResponse.of(400, "Bad Request",
                 "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'");
+    }
+
+    /** Обов'язковий параметр запиту відсутній (напр. /api/games/count без ?genre=) → 400. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMissingParam(MissingServletRequestParameterException ex) {
+        return ErrorResponse.of(400, "Bad Request",
+                "Required parameter '" + ex.getParameterName() + "' is missing");
+    }
+
+    /**
+     * Сортування за неіснуючим полем (напр. ?sort=foo) → 400 замість 500.
+     * Spring Data кидає PropertyReferenceException; шар доступу до даних може обгорнути
+     * його в InvalidDataAccessApiUsageException — обробляємо обидва варіанти.
+     */
+    @ExceptionHandler({PropertyReferenceException.class, InvalidDataAccessApiUsageException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleBadSort(RuntimeException ex) {
+        return ErrorResponse.of(400, "Bad Request", "Invalid sort or query parameter: " + ex.getMessage());
     }
 }

@@ -1,160 +1,190 @@
-# requests.md — перевірка CRUD для `Game` (відеоігри)
+# requests.md — API `Game` (відеоігри) на PostgreSQL
 
 Базова адреса: `http://localhost:8081/api/games`
 
-Після запуску сидер `GameSeeder` додає 5 ігор (id 1–5):
-1 — The Witcher 3 (RPG), 2 — S.T.A.L.K.E.R. 2 (Shooter), 3 — Hollow Knight (Metroidvania),
-4 — Civilization VI (Strategy), 5 — Elden Ring (RPG).
+Передумови:
+
+```bash
+docker compose up -d          # PostgreSQL 16 у Docker
+# далі запустити GameCrudApplication (IDEA ▶ або mvn spring-boot:run)
+```
+
+Після першого старту Liquibase створює таблицю `games`, вставляє **30 ігор**, а також VIEW `games_on_sale`
+і функцію `count_games_by_genre`. Приклади нижче розраховані на чисту базу (`docker compose down -v`, потім `up -d`).
+
+> У PowerShell пиши `curl.exe` замість `curl` і бери URL з `?` та `&` у лапки.
 
 ---
 
-## 1. Перелік — `GET /api/games` → 200
+## Модуль 2: пагінація і сортування — `GET /api/games/page`
+
+Параметри (Spring сам збирає з них `Pageable`):
+
+| Параметр | Значення | Типово |
+|---|---|---|
+| `page` | номер сторінки, **з 0** | `0` |
+| `size` | розмір сторінки (максимум 100) | `10` |
+| `sort` | `поле,asc` або `поле,desc`; можна кілька `sort` | `id,asc` |
+| `genre` | фільтр за жанром (без урахування регістру) | — |
+
+### Сторінка 0
 
 ```bash
-curl http://localhost:8081/api/games
+curl "http://localhost:8081/api/games/page?page=0&size=5"
 ```
-
-Очікувано: масив **карток** (`id`, `title`, `genre`, `price`, `coverUrl`), без `developer`/`rating`.
-
-```json
-[
-  { "id": 1, "title": "The Witcher 3: Wild Hunt", "genre": "RPG", "price": 399.00, "coverUrl": "https://example.com/covers/witcher3.jpg" },
-  ...
-]
-```
-
-## 2. Фільтр за жанром — `GET /api/games?genre=...` → 200
-
-```bash
-curl "http://localhost:8081/api/games?genre=RPG"
-```
-
-Очікувано: 2 ігри (Witcher 3, Elden Ring). Регістр не важливий (`?genre=rpg` теж працює).
-
-## 3. Одна гра — `GET /api/games/{id}` → 200
-
-```bash
-curl http://localhost:8081/api/games/1
-```
-
-Очікувано: **повний** DTO деталей.
 
 ```json
 {
-  "id": 1, "title": "The Witcher 3: Wild Hunt", "developer": "CD Projekt Red",
-  "releaseYear": 2015, "genre": "RPG", "platform": "PC",
-  "price": 399.00, "rating": 9.7, "coverUrl": "https://example.com/covers/witcher3.jpg"
+  "content": [
+    { "id": 1, "title": "The Witcher 3: Wild Hunt", "genre": "RPG", "price": 399.00, "coverUrl": "https://example.com/covers/the-witcher-3-wild-hunt.jpg" },
+    { "id": 2, "title": "S.T.A.L.K.E.R. 2: Heart of Chornobyl", "genre": "Shooter", "price": 1299.00, "coverUrl": "..." },
+    { "id": 3, "title": "Hollow Knight", "genre": "Metroidvania", "price": 259.00, "coverUrl": "..." },
+    { "id": 4, "title": "Civilization VI", "genre": "Strategy", "price": 599.00, "coverUrl": "..." },
+    { "id": 5, "title": "Elden Ring", "genre": "RPG", "price": 1499.00, "coverUrl": "..." }
+  ],
+  "page": 0,
+  "size": 5,
+  "totalElements": 30,
+  "totalPages": 6
 }
 ```
 
-## 4. Неіснуюча гра → 404
+### Сторінка 1 (інші записи — 6…10)
 
 ```bash
-curl -i http://localhost:8081/api/games/999
+curl "http://localhost:8081/api/games/page?page=1&size=5"
 ```
-
-Очікувано: `HTTP/1.1 404` і JSON у єдиному форматі помилок (ПЗ 1.5):
 
 ```json
-{ "status": 404, "error": "Not Found", "message": "Game with id 999 not found", "details": [] }
+{
+  "content": [
+    { "id": 6,  "title": "Hades", "genre": "Roguelike", "price": 349.00, "coverUrl": "..." },
+    { "id": 7,  "title": "Cyberpunk 2077", "genre": "RPG", "price": 899.00, "coverUrl": "..." },
+    { "id": 8,  "title": "Baldur's Gate 3", "genre": "RPG", "price": 1199.00, "coverUrl": "..." },
+    { "id": 9,  "title": "Metro Exodus", "genre": "Shooter", "price": 499.00, "coverUrl": "..." },
+    { "id": 10, "title": "DOOM Eternal", "genre": "Shooter", "price": 599.00, "coverUrl": "..." }
+  ],
+  "page": 1,
+  "size": 5,
+  "totalElements": 30,
+  "totalPages": 6
+}
 ```
 
-## 5. Створити — `POST /api/games` → 201
+### Сортування
 
 ```bash
+# найдорожчі спочатку
+curl "http://localhost:8081/api/games/page?size=3&sort=price,desc"
+# → дві гри по 1999 (EA Sports FC 25, The Legend of Zelda: TotK), потім God of War Ragnarok (1899)
+
+# за рейтингом, а при однаковому — за назвою
+curl "http://localhost:8081/api/games/page?size=5&sort=rating,desc&sort=title,asc"
+```
+
+### Фільтр + пагінація + сортування разом
+
+```bash
+curl "http://localhost:8081/api/games/page?genre=rpg&size=2&sort=rating,desc"
+```
+
+```json
+{
+  "content": [
+    { "id": 8, "title": "Baldur's Gate 3", "genre": "RPG", "price": 1199.00, "coverUrl": "..." },
+    { "id": 1, "title": "The Witcher 3: Wild Hunt", "genre": "RPG", "price": 399.00, "coverUrl": "..." }
+  ],
+  "page": 0, "size": 2, "totalElements": 5, "totalPages": 3
+}
+```
+
+### Сортування за неіснуючим полем → 400
+
+```bash
+curl -i "http://localhost:8081/api/games/page?sort=foo,asc"
+```
+
+```json
+{ "status": 400, "error": "Bad Request", "message": "Invalid sort or query parameter: No property 'foo' found for type 'Game'...", "details": [] }
+```
+
+(Точний текст `message` формує Spring Data, головне — статус 400 і єдиний формат помилки.)
+
+---
+
+## Модуль 2 (оглядово): VIEW і збережена функція
+
+### Ігри зі знижкою — SQL-подання `games_on_sale` (ціна < 500)
+
+```bash
+curl http://localhost:8081/api/games/on-sale
+```
+
+Повертає 14 ігор, від найдешевшої: `Counter-Strike 2` (0.00), `Stardew Valley` (229.00), далі `Hollow Knight` і `Balatro` (по 259.00) …
+
+### Кількість ігор жанру — функція `count_games_by_genre`
+
+```bash
+curl "http://localhost:8081/api/games/count?genre=RPG"
+# → 5
+
+curl -i "http://localhost:8081/api/games/count"
+# → 400 { "status": 400, "message": "Required parameter 'genre' is missing", ... }
+```
+
+### Те саме напряму в БД
+
+```bash
+docker exec -it games-postgres psql -U games -d games -c "SELECT * FROM games_on_sale LIMIT 3;"
+docker exec -it games-postgres psql -U games -d games -c "SELECT count_games_by_genre('RPG');"
+docker exec -it games-postgres psql -U games -d games -c "SELECT id, author, filename FROM databasechangelog;"
+```
+
+---
+
+## CRUD (контракт з Модуля 1 не змінився)
+
+```bash
+# перелік без пагінації (+ старий фільтр)
+curl http://localhost:8081/api/games
+curl "http://localhost:8081/api/games?genre=RPG"
+
+# одна гра → 200 / 404
+curl http://localhost:8081/api/games/1
+curl -i http://localhost:8081/api/games/999
+
+# створити → 201 (id видає PostgreSQL)
 curl -i -X POST http://localhost:8081/api/games \
   -H "Content-Type: application/json" \
-  -d '{ "title": "Hades", "developer": "Supergiant Games", "releaseYear": 2020, "genre": "Roguelike", "platform": "PC", "price": 349.00, "rating": 9.2, "coverUrl": "https://example.com/covers/hades.jpg" }'
-```
+  -d '{ "title": "Hades II", "developer": "Supergiant Games", "releaseYear": 2025, "genre": "Roguelike", "platform": "PC", "price": 549.00, "rating": 9.0 }'
 
-Очікувано: `HTTP/1.1 201`, у тілі — створена гра з `id: 6` (id призначає сервер).
-
-## 6. Оновити — `PUT /api/games/{id}` → 200
-
-```bash
+# оновити → 200 / 404
 curl -i -X PUT http://localhost:8081/api/games/1 \
   -H "Content-Type: application/json" \
-  -d '{ "title": "The Witcher 3: Wild Hunt — Complete Edition", "developer": "CD Projekt Red", "releaseYear": 2016, "genre": "RPG", "platform": "PC", "price": 499.00, "rating": 9.8, "coverUrl": "https://example.com/covers/witcher3-ce.jpg" }'
-```
+  -d '{ "title": "The Witcher 3: Complete Edition", "developer": "CD Projekt Red", "releaseYear": 2016, "genre": "RPG", "platform": "PC", "price": 499.00, "rating": 9.8 }'
 
-Очікувано: `HTTP/1.1 200`, оновлені дані з тим самим `id: 1`.
-
-### Оновити неіснуючу → 404
-
-```bash
-curl -i -X PUT http://localhost:8081/api/games/999 \
-  -H "Content-Type: application/json" \
-  -d '{ "title": "Ghost", "developer": "Nobody", "releaseYear": 2020, "genre": "RPG" }'
-```
-
-## 7. Видалити — `DELETE /api/games/{id}` → 204
-
-```bash
+# видалити → 204 / 404
 curl -i -X DELETE http://localhost:8081/api/games/2
-```
 
-Очікувано: `HTTP/1.1 204` (без тіла). Повторний запит → `404`:
-
-```bash
-curl -i -X DELETE http://localhost:8081/api/games/2
-```
-
-## 8. Порушення валідації → 400
-
-Порожня назва, від'ємний рік і рейтинг > 10:
-
-```bash
+# невалідне тіло → 400 з details
 curl -i -X POST http://localhost:8081/api/games \
   -H "Content-Type: application/json" \
   -d '{ "title": "", "developer": "Test", "releaseYear": -2020, "genre": "RPG", "price": -10, "rating": 15 }'
 ```
 
-Очікувано: `HTTP/1.1 400 Bad Request` — спрацювали `@NotBlank`, `@Positive`, `@PositiveOrZero`, `@DecimalMax`:
-
-```json
-{
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Validation failed",
-  "details": [
-    "price: price не може бути від'ємною",
-    "rating: rating має бути від 0 до 10",
-    "releaseYear: releaseYear має бути додатним",
-    "title: title не може бути порожнім"
-  ]
-}
-```
-
-## 9. Некоректний JSON → 400
-
-```bash
-curl -i -X POST http://localhost:8081/api/games \
-  -H "Content-Type: application/json" \
-  -d '{ not a json'
-```
-
-```json
-{ "status": 400, "error": "Bad Request", "message": "Malformed JSON request", "details": [] }
-```
-
-## 10. id не число → 400
-
-```bash
-curl -i http://localhost:8081/api/games/abc
-```
-
-```json
-{ "status": 400, "error": "Bad Request", "message": "Invalid value 'abc' for parameter 'id'", "details": [] }
-```
+Після перезапуску застосунку створені/змінені дані **зберігаються** — тепер вони в PostgreSQL, а не в пам'яті.
 
 ---
 
 ### Підсумок кодів відповіді
 
-| Операція | Успіх | Неіснуючий id | Невалідне тіло |
-|---|---|---|---|
-| `GET /api/games` | 200 | — | — |
-| `GET /api/games/{id}` | 200 | 404 | 400 (id не число) |
-| `POST /api/games` | 201 | — | 400 |
-| `PUT /api/games/{id}` | 200 | 404 | 400 |
-| `DELETE /api/games/{id}` | 204 | 404 | — |
+| Операція | Успіх | Помилки |
+|---|---|---|
+| `GET /api/games` | 200 | — |
+| `GET /api/games/page` | 200 | 400 (невідоме поле сортування) |
+| `GET /api/games/{id}` | 200 | 404, 400 (id не число) |
+| `POST /api/games` | 201 | 400 |
+| `PUT /api/games/{id}` | 200 | 404, 400 |
+| `DELETE /api/games/{id}` | 204 | 404 |
+| `GET /api/games/on-sale` | 200 | — |
+| `GET /api/games/count?genre=` | 200 | 400 (немає genre) |

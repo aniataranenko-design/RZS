@@ -1,0 +1,10 @@
+# Головний changelog: лише підключає файли змін у потрібному порядку.
+# Застосовані changeSet'и Liquibase записує в таблицю DATABASECHANGELOG (з контрольною сумою),
+# тому при наступному запуску вони НЕ виконуються вдруге.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-create-games.yaml
+  - include:
+      file: db/changelog/changes/002-seed-games.yaml
+  - include:
+      file: db/changelog/changes/003-view-and-function.yaml

@@ -1,0 +1,339 @@
+# 002 — стартові дані: 30 ігор (більше за розмір сторінки, щоб пагінація показувала кілька сторінок).
+# id не задаємо — його генерує identity-колонка, тож лічильник зсувати не треба.
+# ВАЖЛИВО: цей changeSet уже застосовано — нові дані додавати ЛИШЕ НОВИМ changeSet'ом (004-...),
+# інакше Liquibase впаде з помилкою невідповідності контрольної суми (checksum).
+databaseChangeLog:
+  - changeSet:
+      id: 002-seed-games
+      author: game-crud
+      changes:
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "The Witcher 3: Wild Hunt"}
+              - column: {name: developer, value: "CD Projekt Red"}
+              - column: {name: release_year, valueNumeric: 2015}
+              - column: {name: genre, value: "RPG"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 399.00}
+              - column: {name: rating, valueNumeric: 9.7}
+              - column: {name: cover_url, value: "https://example.com/covers/the-witcher-3-wild-hunt.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "S.T.A.L.K.E.R. 2: Heart of Chornobyl"}
+              - column: {name: developer, value: "GSC Game World"}
+              - column: {name: release_year, valueNumeric: 2024}
+              - column: {name: genre, value: "Shooter"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 1299.00}
+              - column: {name: rating, valueNumeric: 8.4}
+              - column: {name: cover_url, value: "https://example.com/covers/s-t-a-l-k-e-r-2-heart-of-chornobyl.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Hollow Knight"}
+              - column: {name: developer, value: "Team Cherry"}
+              - column: {name: release_year, valueNumeric: 2017}
+              - column: {name: genre, value: "Metroidvania"}
+              - column: {name: platform, value: "Nintendo Switch"}
+              - column: {name: price, valueNumeric: 259.00}
+              - column: {name: rating, valueNumeric: 9.3}
+              - column: {name: cover_url, value: "https://example.com/covers/hollow-knight.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Civilization VI"}
+              - column: {name: developer, value: "Firaxis Games"}
+              - column: {name: release_year, valueNumeric: 2016}
+              - column: {name: genre, value: "Strategy"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 599.00}
+              - column: {name: rating, valueNumeric: 8.8}
+              - column: {name: cover_url, value: "https://example.com/covers/civilization-vi.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Elden Ring"}
+              - column: {name: developer, value: "FromSoftware"}
+              - column: {name: release_year, valueNumeric: 2022}
+              - column: {name: genre, value: "RPG"}
+              - column: {name: platform, value: "PlayStation 5"}
+              - column: {name: price, valueNumeric: 1499.00}
+              - column: {name: rating, valueNumeric: 9.6}
+              - column: {name: cover_url, value: "https://example.com/covers/elden-ring.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Hades"}
+              - column: {name: developer, value: "Supergiant Games"}
+              - column: {name: release_year, valueNumeric: 2020}
+              - column: {name: genre, value: "Roguelike"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 349.00}
+              - column: {name: rating, valueNumeric: 9.2}
+              - column: {name: cover_url, value: "https://example.com/covers/hades.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Cyberpunk 2077"}
+              - column: {name: developer, value: "CD Projekt Red"}
+              - column: {name: release_year, valueNumeric: 2020}
+              - column: {name: genre, value: "RPG"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 899.00}
+              - column: {name: rating, valueNumeric: 8.6}
+              - column: {name: cover_url, value: "https://example.com/covers/cyberpunk-2077.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Baldur's Gate 3"}
+              - column: {name: developer, value: "Larian Studios"}
+              - column: {name: release_year, valueNumeric: 2023}
+              - column: {name: genre, value: "RPG"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 1199.00}
+              - column: {name: rating, valueNumeric: 9.8}
+              - column: {name: cover_url, value: "https://example.com/covers/baldur-s-gate-3.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Metro Exodus"}
+              - column: {name: developer, value: "4A Games"}
+              - column: {name: release_year, valueNumeric: 2019}
+              - column: {name: genre, value: "Shooter"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 499.00}
+              - column: {name: rating, valueNumeric: 8.5}
+              - column: {name: cover_url, value: "https://example.com/covers/metro-exodus.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "DOOM Eternal"}
+              - column: {name: developer, value: "id Software"}
+              - column: {name: release_year, valueNumeric: 2020}
+              - column: {name: genre, value: "Shooter"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 599.00}
+              - column: {name: rating, valueNumeric: 8.9}
+              - column: {name: cover_url, value: "https://example.com/covers/doom-eternal.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Counter-Strike 2"}
+              - column: {name: developer, value: "Valve"}
+              - column: {name: release_year, valueNumeric: 2023}
+              - column: {name: genre, value: "Shooter"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 0.00}
+              - column: {name: rating, valueNumeric: 8.0}
+              - column: {name: cover_url, value: "https://example.com/covers/counter-strike-2.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Stardew Valley"}
+              - column: {name: developer, value: "ConcernedApe"}
+              - column: {name: release_year, valueNumeric: 2016}
+              - column: {name: genre, value: "Simulation"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 229.00}
+              - column: {name: rating, valueNumeric: 9.4}
+              - column: {name: cover_url, value: "https://example.com/covers/stardew-valley.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Cities: Skylines"}
+              - column: {name: developer, value: "Colossal Order"}
+              - column: {name: release_year, valueNumeric: 2015}
+              - column: {name: genre, value: "Simulation"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 449.00}
+              - column: {name: rating, valueNumeric: 8.7}
+              - column: {name: cover_url, value: "https://example.com/covers/cities-skylines.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Celeste"}
+              - column: {name: developer, value: "Maddy Makes Games"}
+              - column: {name: release_year, valueNumeric: 2018}
+              - column: {name: genre, value: "Platformer"}
+              - column: {name: platform, value: "Nintendo Switch"}
+              - column: {name: price, valueNumeric: 299.00}
+              - column: {name: rating, valueNumeric: 9.1}
+              - column: {name: cover_url, value: "https://example.com/covers/celeste.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Ori and the Will of the Wisps"}
+              - column: {name: developer, value: "Moon Studios"}
+              - column: {name: release_year, valueNumeric: 2020}
+              - column: {name: genre, value: "Metroidvania"}
+              - column: {name: platform, value: "Xbox Series X"}
+              - column: {name: price, valueNumeric: 499.00}
+              - column: {name: rating, valueNumeric: 9.0}
+              - column: {name: cover_url, value: "https://example.com/covers/ori-and-the-will-of-the-wisps.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Dead Cells"}
+              - column: {name: developer, value: "Motion Twin"}
+              - column: {name: release_year, valueNumeric: 2018}
+              - column: {name: genre, value: "Roguelike"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 379.00}
+              - column: {name: rating, valueNumeric: 8.9}
+              - column: {name: cover_url, value: "https://example.com/covers/dead-cells.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Slay the Spire"}
+              - column: {name: developer, value: "MegaCrit"}
+              - column: {name: release_year, valueNumeric: 2019}
+              - column: {name: genre, value: "Roguelike"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 319.00}
+              - column: {name: rating, valueNumeric: 9.0}
+              - column: {name: cover_url, value: "https://example.com/covers/slay-the-spire.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Forza Horizon 5"}
+              - column: {name: developer, value: "Playground Games"}
+              - column: {name: release_year, valueNumeric: 2021}
+              - column: {name: genre, value: "Racing"}
+              - column: {name: platform, value: "Xbox Series X"}
+              - column: {name: price, valueNumeric: 1099.00}
+              - column: {name: rating, valueNumeric: 9.2}
+              - column: {name: cover_url, value: "https://example.com/covers/forza-horizon-5.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Gran Turismo 7"}
+              - column: {name: developer, value: "Polyphony Digital"}
+              - column: {name: release_year, valueNumeric: 2022}
+              - column: {name: genre, value: "Racing"}
+              - column: {name: platform, value: "PlayStation 5"}
+              - column: {name: price, valueNumeric: 1699.00}
+              - column: {name: rating, valueNumeric: 8.3}
+              - column: {name: cover_url, value: "https://example.com/covers/gran-turismo-7.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "EA Sports FC 25"}
+              - column: {name: developer, value: "EA Vancouver"}
+              - column: {name: release_year, valueNumeric: 2024}
+              - column: {name: genre, value: "Sports"}
+              - column: {name: platform, value: "PlayStation 5"}
+              - column: {name: price, valueNumeric: 1999.00}
+              - column: {name: rating, valueNumeric: 7.1}
+              - column: {name: cover_url, value: "https://example.com/covers/ea-sports-fc-25.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Red Dead Redemption 2"}
+              - column: {name: developer, value: "Rockstar Games"}
+              - column: {name: release_year, valueNumeric: 2018}
+              - column: {name: genre, value: "Adventure"}
+              - column: {name: platform, value: "PlayStation 4"}
+              - column: {name: price, valueNumeric: 999.00}
+              - column: {name: rating, valueNumeric: 9.7}
+              - column: {name: cover_url, value: "https://example.com/covers/red-dead-redemption-2.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "The Legend of Zelda: Tears of the Kingdom"}
+              - column: {name: developer, value: "Nintendo"}
+              - column: {name: release_year, valueNumeric: 2023}
+              - column: {name: genre, value: "Adventure"}
+              - column: {name: platform, value: "Nintendo Switch"}
+              - column: {name: price, valueNumeric: 1999.00}
+              - column: {name: rating, valueNumeric: 9.6}
+              - column: {name: cover_url, value: "https://example.com/covers/the-legend-of-zelda-tears-of-the-kingdom.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "God of War Ragnarok"}
+              - column: {name: developer, value: "Santa Monica Studio"}
+              - column: {name: release_year, valueNumeric: 2022}
+              - column: {name: genre, value: "Adventure"}
+              - column: {name: platform, value: "PlayStation 5"}
+              - column: {name: price, valueNumeric: 1899.00}
+              - column: {name: rating, valueNumeric: 9.4}
+              - column: {name: cover_url, value: "https://example.com/covers/god-of-war-ragnarok.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Hollow Knight: Silksong"}
+              - column: {name: developer, value: "Team Cherry"}
+              - column: {name: release_year, valueNumeric: 2025}
+              - column: {name: genre, value: "Metroidvania"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 449.00}
+              - column: {name: rating, valueNumeric: 9.1}
+              - column: {name: cover_url, value: "https://example.com/covers/hollow-knight-silksong.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Age of Empires IV"}
+              - column: {name: developer, value: "Relic Entertainment"}
+              - column: {name: release_year, valueNumeric: 2021}
+              - column: {name: genre, value: "Strategy"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 799.00}
+              - column: {name: rating, valueNumeric: 8.2}
+              - column: {name: cover_url, value: "https://example.com/covers/age-of-empires-iv.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Stellaris"}
+              - column: {name: developer, value: "Paradox Development Studio"}
+              - column: {name: release_year, valueNumeric: 2016}
+              - column: {name: genre, value: "Strategy"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 699.00}
+              - column: {name: rating, valueNumeric: 8.5}
+              - column: {name: cover_url, value: "https://example.com/covers/stellaris.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Super Mario Odyssey"}
+              - column: {name: developer, value: "Nintendo"}
+              - column: {name: release_year, valueNumeric: 2017}
+              - column: {name: genre, value: "Platformer"}
+              - column: {name: platform, value: "Nintendo Switch"}
+              - column: {name: price, valueNumeric: 1699.00}
+              - column: {name: rating, valueNumeric: 9.5}
+              - column: {name: cover_url, value: "https://example.com/covers/super-mario-odyssey.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Disco Elysium"}
+              - column: {name: developer, value: "ZA/UM"}
+              - column: {name: release_year, valueNumeric: 2019}
+              - column: {name: genre, value: "RPG"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 399.00}
+              - column: {name: rating, valueNumeric: 9.5}
+              - column: {name: cover_url, value: "https://example.com/covers/disco-elysium.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Factorio"}
+              - column: {name: developer, value: "Wube Software"}
+              - column: {name: release_year, valueNumeric: 2020}
+              - column: {name: genre, value: "Simulation"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 599.00}
+              - column: {name: rating, valueNumeric: 9.6}
+              - column: {name: cover_url, value: "https://example.com/covers/factorio.jpg"}
+        - insert:
+            tableName: games
+            columns:
+              - column: {name: title, value: "Balatro"}
+              - column: {name: developer, value: "LocalThunk"}
+              - column: {name: release_year, valueNumeric: 2024}
+              - column: {name: genre, value: "Roguelike"}
+              - column: {name: platform, value: "PC"}
+              - column: {name: price, valueNumeric: 259.00}
+              - column: {name: rating, valueNumeric: 9.3}
+              - column: {name: cover_url, value: "https://example.com/covers/balatro.jpg"}

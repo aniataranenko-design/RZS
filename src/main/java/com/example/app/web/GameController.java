@@ -4,7 +4,10 @@ import com.example.app.service.GameService;
 import com.example.app.web.dto.GameCardDto;
 import com.example.app.web.dto.GameDetailDto;
 import com.example.app.web.dto.GameRequest;
+import com.example.app.web.dto.PageDto;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +36,35 @@ public class GameController {
     @GetMapping
     public List<GameCardDto> findAll(@RequestParam(required = false) String genre) {
         return service.findAll(genre);
+    }
+
+    /**
+     * Модуль 2: ПАГІНОВАНИЙ і СОРТОВАНИЙ перелік.
+     * Spring сам збирає {@link Pageable} з параметрів запиту:
+     * <pre>
+     *   ?page=1            — номер сторінки (з 0)
+     *   ?size=5            — розмір сторінки
+     *   ?sort=price,desc   — сортування (можна кілька: &amp;sort=title,asc)
+     * </pre>
+     * Без параметрів — сторінка 0, 10 записів, сортування за id.
+     * Приклад: GET /api/games/page?genre=RPG&amp;page=0&amp;size=5&amp;sort=rating,desc
+     */
+    @GetMapping("/page")
+    public PageDto<GameCardDto> page(@RequestParam(required = false) String genre,
+                                     @PageableDefault(size = 10, sort = "id") Pageable pageable) {
+        return service.findPage(genre, pageable);
+    }
+
+    /** Модуль 2 (оглядово): ігри зі знижкою — читання SQL-подання (VIEW) games_on_sale. */
+    @GetMapping("/on-sale")
+    public List<GameCardDto> onSale() {
+        return service.findOnSale();
+    }
+
+    /** Модуль 2 (оглядово): кількість ігор жанру — збережена функція count_games_by_genre. */
+    @GetMapping("/count")
+    public long countByGenre(@RequestParam String genre) {
+        return service.countByGenre(genre);
     }
 
     /** GET /api/games/{id} → 200 або 404 */

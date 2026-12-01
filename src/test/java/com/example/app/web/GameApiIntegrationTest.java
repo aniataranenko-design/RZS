@@ -1,5 +1,6 @@
 package com.example.app.web;
 
+import com.example.app.AbstractIntegrationTest;
 import com.example.app.repository.GameRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,12 +16,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * END-TO-END тест: піднімає весь застосунок (@SpringBootTest) з РЕАЛЬНИМИ бінами —
- * контролер, сервіс, маппер, репозиторій, GlobalExceptionHandler. Нічого не мокаємо.
+ * контролер, сервіс, маппер, JPA-репозиторій, GlobalExceptionHandler — і РЕАЛЬНИМ PostgreSQL
+ * у Docker (Testcontainers, див. {@link AbstractIntegrationTest}). Нічого не мокаємо.
  *
  * Перед кожним тестом сховище очищається (deleteAll), тож кожен тест сам створює
  * рівно ті дані, які йому потрібні (через {@link #givenGame}), і не залежить від сідера
@@ -28,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class GameApiIntegrationTest {
+class GameApiIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,10 +49,14 @@ class GameApiIntegrationTest {
 
     /** Створює гру через API і повертає реальний id, який призначив сервер. */
     private long givenGame(String title, String genre) throws Exception {
+        return givenGame(title, genre, "100.00");
+    }
+
+    private long givenGame(String title, String genre, String price) throws Exception {
         String json = """
                 { "title": "%s", "developer": "Studio", "releaseYear": 2020,
-                  "genre": "%s", "platform": "PC", "price": 100.00, "rating": 8.0 }
-                """.formatted(title, genre);
+                  "genre": "%s", "platform": "PC", "price": %s, "rating": 8.0 }
+                """.formatted(title, genre, price);
 
         String body = mockMvc.perform(post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,5 +136,82 @@ class GameApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.details").isArray())
                 .andExpect(jsonPath("$.details.length()").value(5));
+    }
+
+    // ---------------- Модуль 2: пагінація і сортування ----------------
+
+    @Test
+    void page_25games_size10_returnsTenItemsAndTotals() throws Exception {
+        for (int i = 1; i <= 25; i++) {
+            givenGame("Game " + i, "RPG");
+        }
+
+        mockMvc.perform(get("/api/games/page").param("page", "0").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(10))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(25))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.content[0].title").value("Game 1"));
+
+        // остання сторінка — лише 5 записів, що лишилися
+        mockMvc.perform(get("/api/games/page").param("page", "2").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(5))
+                .andExpect(jsonPath("$.content[0].title").value("Game 21"));
+    }
+
+    @Test
+    void page_sortByPriceDesc_ordersInDatabase() throws Exception {
+        givenGame("Cheap", "RPG", "100.00");
+        givenGame("Expensive", "RPG", "900.00");
+        givenGame("Middle", "RPG", "500.00");
+
+        mockMvc.perform(get("/api/games/page").param("sort", "price,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].title").value("Expensive"))
+                .andExpect(jsonPath("$.content[1].title").value("Middle"))
+                .andExpect(jsonPath("$.content[2].title").value("Cheap"));
+    }
+
+    @Test
+    void page_filterByGenre_worksTogetherWithPaging() throws Exception {
+        givenGame("Witcher 3", "RPG");
+        givenGame("Elden Ring", "RPG");
+        givenGame("Baldur's Gate 3", "RPG");
+        givenGame("DOOM", "Shooter");
+
+        mockMvc.perform(get("/api/games/page")
+                        .param("genre", "rpg").param("size", "2").param("sort", "title,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].title").value("Baldur's Gate 3"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    // ---------------- Модуль 2 (оглядово): VIEW і функція ----------------
+
+    @Test
+    void onSale_readsViewWithGamesCheaperThan500() throws Exception {
+        givenGame("Celeste", "Platformer", "299.00");
+        givenGame("Elden Ring", "RPG", "1499.00");
+
+        mockMvc.perform(get("/api/games/on-sale"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Celeste"));
+    }
+
+    @Test
+    void count_callsStoredFunction() throws Exception {
+        givenGame("A", "RPG");
+        givenGame("B", "RPG");
+        givenGame("C", "Shooter");
+
+        mockMvc.perform(get("/api/games/count").param("genre", "RPG"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("2"));
     }
 }

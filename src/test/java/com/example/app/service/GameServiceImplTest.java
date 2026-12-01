@@ -7,9 +7,13 @@ import com.example.app.service.mapper.GameMapper;
 import com.example.app.web.dto.GameCardDto;
 import com.example.app.web.dto.GameDetailDto;
 import com.example.app.web.dto.GameRequest;
+import com.example.app.web.dto.PageDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -18,6 +22,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -179,5 +185,36 @@ class GameServiceImplTest {
         assertThatThrownBy(() -> service.delete(999L))
                 .isInstanceOf(GameNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    // ---------- Модуль 2: findPage ----------
+
+    @Test
+    void findPage_mapsSpringPageToPageDto() {
+        Game witcher = game(3L, "Witcher", "RPG");
+        Pageable pageable = PageRequest.of(1, 2);
+        // друга сторінка по 2 з 5 записів загалом
+        when(repository.findPage(isNull(), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(witcher), pageable, 5));
+        when(mapper.toCard(witcher)).thenReturn(new GameCardDto(3L, "Witcher", "RPG", null, null));
+
+        PageDto<GameCardDto> result = service.findPage("  ", pageable); // порожній жанр = без фільтра
+
+        assertThat(result.content()).extracting(GameCardDto::title).containsExactly("Witcher");
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.size()).isEqualTo(2);
+        assertThat(result.totalElements()).isEqualTo(5);
+        assertThat(result.totalPages()).isEqualTo(3);
+    }
+
+    @Test
+    void findPage_passesTrimmedGenreToRepository() {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(repository.findPage(eq("RPG"), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        service.findPage(" RPG ", pageable);
+
+        verify(repository).findPage("RPG", pageable);
     }
 }

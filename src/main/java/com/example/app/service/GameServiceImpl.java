@@ -7,6 +7,9 @@ import com.example.app.service.mapper.GameMapper;
 import com.example.app.web.dto.GameCardDto;
 import com.example.app.web.dto.GameDetailDto;
 import com.example.app.web.dto.GameRequest;
+import com.example.app.web.dto.PageDto;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -59,5 +62,29 @@ public class GameServiceImpl implements GameService {
         if (!repository.deleteById(id)) {
             throw new GameNotFoundException(id);
         }
+    }
+
+    // ---------------- Модуль 2 ----------------
+
+    @Override
+    public PageDto<GameCardDto> findPage(String genre, Pageable pageable) {
+        String filter = (genre == null || genre.isBlank()) ? null : genre.trim();
+        Page<Game> page = repository.findPage(filter, pageable);
+        // Spring-тип Page мапимо у власний вузький PageDto: вміст карток + метадані сторінки
+        List<GameCardDto> content = page.getContent().stream().map(mapper::toCard).toList();
+        return new PageDto<>(content, page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages());
+    }
+
+    @Override
+    public List<GameCardDto> findOnSale() {
+        return repository.findOnSale().stream()
+                .map(r -> new GameCardDto(r.id(), r.title(), r.genre(), r.price(), r.coverUrl()))
+                .toList();
+    }
+
+    @Override
+    public long countByGenre(String genre) {
+        return repository.countByGenreFunction(genre);
     }
 }

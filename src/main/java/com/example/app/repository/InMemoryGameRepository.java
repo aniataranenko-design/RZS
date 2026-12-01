@@ -1,6 +1,10 @@
 package com.example.app.repository;
 
 import com.example.app.domain.Game;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
@@ -11,8 +15,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** In-memory реалізація на ConcurrentHashMap + AtomicLong для генерації id. */
+/**
+ * In-memory реалізація з Модуля 1 (ConcurrentHashMap + AtomicLong).
+ * Модуль 2: лишається, але активна ЛИШЕ з профілем {@code inmemory}.
+ */
 @Repository
+@Profile("inmemory")
 public class InMemoryGameRepository implements GameRepository {
 
     private final Map<Long, Game> storage = new ConcurrentHashMap<>();
@@ -48,5 +56,26 @@ public class InMemoryGameRepository implements GameRepository {
     public void deleteAll() {
         storage.clear();
         sequence.set(0); // щоб id після очищення знову йшли 1, 2, 3 ...
+    }
+
+    @Override
+    public Page<Game> findPage(String genre, Pageable pageable) {
+        // фільтруємо, а потім вручну «вирізаємо» сторінку (сортування тут спрощено — за id)
+        List<Game> all = findAll().stream()
+                .filter(g -> genre == null || genre.equalsIgnoreCase(g.getGenre()))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), all.size());
+        int to = Math.min(from + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(from, to), pageable, all.size());
+    }
+
+    @Override
+    public List<OnSaleRow> findOnSale() {
+        throw new UnsupportedOperationException("VIEW games_on_sale існує лише в PostgreSQL");
+    }
+
+    @Override
+    public long countByGenreFunction(String genre) {
+        throw new UnsupportedOperationException("Функція count_games_by_genre існує лише в PostgreSQL");
     }
 }

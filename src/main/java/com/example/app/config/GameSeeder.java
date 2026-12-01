@@ -4,12 +4,19 @@ import com.example.app.domain.Game;
 import com.example.app.repository.GameRepository;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 
-/** Наповнює сховище стартовими іграми під час запуску застосунку. */
+/**
+ * Наповнює in-memory сховище стартовими іграми під час запуску (Модуль 1).
+ * Модуль 2: у PostgreSQL стартові дані вставляє Liquibase (002-seed-games.yaml),
+ * тому сидер активний лише з профілем {@code inmemory} — інакше кожен перезапуск
+ * дописував би в БД ті самі 5 ігор ще раз.
+ */
 @Component
+@Profile("inmemory")
 public class GameSeeder implements ApplicationRunner {
 
     private final GameRepository repository;
