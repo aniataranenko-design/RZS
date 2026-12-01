@@ -1,14 +1,27 @@
 package com.example.app.web;
 
+import com.example.app.exception.GameNotFoundException;
+import com.example.app.service.GameService;
+import com.example.app.web.dto.GameCardDto;
+import com.example.app.web.dto.GameDetailDto;
+import com.example.app.web.dto.GameRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.hamcrest.Matchers.hasSize;
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,82 +29,189 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Інтеграційні тести всіх 5 ендпоінтів + фільтра + валідації. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+/**
+ * ІНТЕГРАЦІЙНИЙ (slice) тест web-шару: @WebMvcTest піднімає лише контролер,
+ * Jackson, валідацію та GlobalExceptionHandler. Сервіс підмінено @MockBean.
+ */
+@WebMvcTest(GameController.class)
+@SuppressWarnings("removal") // @MockBean позначено deprecated у Boot 3.4 (заміна — @MockitoBean), але він працює
 class GameControllerTest {
 
-    private static final String VALID_BODY = """
+    private static final String VALID_JSON = """
             { "title": "Hades", "developer": "Supergiant Games", "releaseYear": 2020,
               "genre": "Roguelike", "platform": "PC", "price": 349.00, "rating": 9.2 }
             """;
 
+    /** Порожня назва + від'ємний рік → рівно 2 помилки валідації. */
+    private static final String INVALID_JSON = """
+            { "title": "", "developer": "Test", "releaseYear": -5, "genre": "RPG" }
+            """;
+
     @Autowired
-    private MockMvc mvc;
+    private MockMvc mockMvc;
+
+    @MockBean
+    private GameService service;
+
+    private static GameDetailDto detail(Long id, String title) {
+        return new GameDetailDto(id, title, "Supergiant Games", 2020, "Roguelike", "PC",
+                new BigDecimal("349.00"), 9.2, "/cover.jpg");
+    }
+
+    // ---------- GET список ----------
 
     @Test
-    void listReturnsSeededGamesAsCards() throws Exception {
-        mvc.perform(get("/api/games"))
+    void getAll_returns200WithCards() throws Exception {
+        when(service.findAll(null)).thenReturn(List.of(
+                new GameCardDto(1L, "Witcher 3", "RPG", new BigDecimal("399.00"), "/w.jpg"),
+                new GameCardDto(2L, "Hollow Knight", "Metroidvania", new BigDecimal("259.00"), "/h.jpg")));
+
+        mockMvc.perform(get("/api/games"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(5)))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].developer").doesNotExist()); // картка — не повний об'єкт
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].title").value("Witcher 3"))
+                .andExpect(jsonPath("$[1].genre").value("Metroidvania"));
     }
 
     @Test
-    void filterByGenre() throws Exception {
-        mvc.perform(get("/api/games").param("genre", "rpg"))
+    void getAll_withGenre_passesFilterToService() throws Exception {
+        when(service.findAll("RPG")).thenReturn(List.of(
+                new GameCardDto(1L, "Witcher 3", "RPG", null, null)));
+
+        mockMvc.perform(get("/api/games").param("genre", "RPG"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$.length()").value(1));
+
+        verify(service).findAll("RPG");
     }
 
+    // ---------- GET /{id} ----------
+
     @Test
-    void getOneReturnsDetail() throws Exception {
-        mvc.perform(get("/api/games/1"))
+    void getById_returns200WithDetails() throws Exception {
+        when(service.findById(1L)).thenReturn(detail(1L, "Hades"));
+
+        mockMvc.perform(get("/api/games/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("The Witcher 3: Wild Hunt"))
-                .andExpect(jsonPath("$.developer").value("CD Projekt Red"));
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.title").value("Hades"))
+                .andExpect(jsonPath("$.developer").value("Supergiant Games"))
+                .andExpect(jsonPath("$.rating").value(9.2));
     }
 
     @Test
-    void getMissingReturns404() throws Exception {
-        mvc.perform(get("/api/games/999")).andExpect(status().isNotFound());
+    void getById_missing_returns404WithErrorBody() throws Exception {
+        when(service.findById(999L)).thenThrow(new GameNotFoundException(999L));
+
+        mockMvc.perform(get("/api/games/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Game with id 999 not found"))
+                .andExpect(jsonPath("$.details").isArray());
     }
 
     @Test
-    void createReturns201WithServerId() throws Exception {
-        mvc.perform(post("/api/games").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+    void getById_notANumber_returns400WithErrorBody() throws Exception {
+        mockMvc.perform(get("/api/games/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"));
+    }
+
+    // ---------- POST ----------
+
+    @Test
+    void create_valid_returns201() throws Exception {
+        when(service.create(any(GameRequest.class))).thenReturn(detail(6L, "Hades"));
+
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(6))
                 .andExpect(jsonPath("$.title").value("Hades"));
     }
 
     @Test
-    void createInvalidReturns400() throws Exception {
-        mvc.perform(post("/api/games").contentType(MediaType.APPLICATION_JSON)
-                        .content("{ \"title\": \"\", \"developer\": \"X\", \"releaseYear\": -5, \"genre\": \"RPG\" }"))
-                .andExpect(status().isBadRequest());
+    void create_invalid_returns400WithDetails() throws Exception {
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(INVALID_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.details").isArray())
+                .andExpect(jsonPath("$.details.length()").value(2))
+                .andExpect(jsonPath("$.details", hasItem("title: title не може бути порожнім")));
+
+        verify(service, never()).create(any());
     }
 
     @Test
-    void updateExisting() throws Exception {
-        mvc.perform(put("/api/games/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+    void create_malformedJson_returns400() throws Exception {
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ not a json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Malformed JSON request"));
+    }
+
+    // ---------- PUT ----------
+
+    @Test
+    void update_existing_returns200() throws Exception {
+        when(service.update(eq(1L), any(GameRequest.class))).thenReturn(detail(1L, "Hades"));
+
+        mockMvc.perform(put("/api/games/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Hades"));
     }
 
     @Test
-    void updateMissingReturns404() throws Exception {
-        mvc.perform(put("/api/games/999").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isNotFound());
+    void update_missing_returns404() throws Exception {
+        when(service.update(eq(999L), any(GameRequest.class))).thenThrow(new GameNotFoundException(999L));
+
+        mockMvc.perform(put("/api/games/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
-    void deleteThenGetReturns404() throws Exception {
-        mvc.perform(delete("/api/games/2")).andExpect(status().isNoContent());
-        mvc.perform(get("/api/games/2")).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/games/2")).andExpect(status().isNotFound());
+    void update_invalid_returns400() throws Exception {
+        mockMvc.perform(put("/api/games/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(INVALID_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details").isArray());
+
+        verify(service, never()).update(any(), any());
+    }
+
+    // ---------- DELETE ----------
+
+    @Test
+    void delete_existing_returns204() throws Exception {
+        mockMvc.perform(delete("/api/games/1"))
+                .andExpect(status().isNoContent());
+
+        verify(service).delete(1L);
+    }
+
+    @Test
+    void delete_missing_returns404() throws Exception {
+        doThrow(new GameNotFoundException(999L)).when(service).delete(999L);
+
+        mockMvc.perform(delete("/api/games/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Game with id 999 not found"));
     }
 }

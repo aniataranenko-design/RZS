@@ -1,11 +1,12 @@
 package com.example.app.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-/** Кидається, коли гру з указаним id не знайдено → HTTP 404. */
-@ResponseStatus(HttpStatus.NOT_FOUND)
+/**
+ * Кидається, коли гру з указаним id не знайдено.
+ * Статус 404 і тіло відповіді тепер формує {@link com.example.app.web.error.GlobalExceptionHandler}.
+ */
 public class GameNotFoundException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
 
     public GameNotFoundException(Long id) {
         super("Game with id " + id + " not found");

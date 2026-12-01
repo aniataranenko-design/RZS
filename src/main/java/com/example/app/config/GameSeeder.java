@@ -20,6 +20,11 @@ public class GameSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        seed();
+    }
+
+    /** Наповнити сховище стартовими іграми. */
+    public void seed() {
         repository.save(new Game(null, "The Witcher 3: Wild Hunt", "CD Projekt Red", 2015,
                 "RPG", "PC", new BigDecimal("399.00"), 9.7,
                 "https://example.com/covers/witcher3.jpg"));

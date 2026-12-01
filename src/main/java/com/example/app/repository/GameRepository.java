@@ -17,4 +17,10 @@ public interface GameRepository {
 
     /** @return true, якщо запис існував і був видалений. */
     boolean deleteById(Long id);
+
+    /**
+     * Видалити ВСІ записи. Потрібно для ізоляції інтеграційних тестів:
+     * кожен тест стартує з порожнього, відомого стану.
+     */
+    void deleteAll();
 }

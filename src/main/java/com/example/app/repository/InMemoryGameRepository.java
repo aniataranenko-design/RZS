@@ -43,4 +43,10 @@ public class InMemoryGameRepository implements GameRepository {
     public boolean deleteById(Long id) {
         return storage.remove(id) != null;
     }
+
+    @Override
+    public void deleteAll() {
+        storage.clear();
+        sequence.set(0); // щоб id після очищення знову йшли 1, 2, 3 ...
+    }
 }
