@@ -1,0 +1,73 @@
+# 005 (ПЗ 2.5) — повнотекстовий пошук PostgreSQL: tsvector + GIN-індекс + тригер.
+#
+#   tsvector  — «документ»: текст, розібраний на нормалізовані слова (лексеми) з позиціями й вагами
+#   GIN       — інвертований індекс «слово → рядки», тому `@@` не сканує всю таблицю
+#   тригер    — перераховує search_vector при кожному INSERT/UPDATE, тож вектор завжди актуальний
+#
+# Конфігурація 'simple' — без мовного стемінгу (для української вбудованої немає); просто слова
+# у нижньому регістрі. Колонку search_vector у @Entity НЕ мапимо (див. Game).
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-search-vector
+      author: game-crud
+      changes:
+        - sql:
+            sql: ALTER TABLE games ADD COLUMN search_vector tsvector
+      rollback:
+        - sql:
+            sql: ALTER TABLE games DROP COLUMN search_vector
+
+  # Функція тригера. Вага 'A' (найвища) — для назви гри, 'B' — для студії, жанру і платформи:
+  # саме вагами ts_rank відрізняє «слово в назві» від «слова десь збоку».
+  # splitStatements: false — не різати тіло функції по ';'.
+  - changeSet:
+      id: 005-search-vector-trigger
+      author: game-crud
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION games_search_vector_update() RETURNS trigger
+              LANGUAGE plpgsql
+              AS $$
+              DECLARE
+                dev_name text;
+              BEGIN
+                SELECT name INTO dev_name FROM developers WHERE id = NEW.developer_id;
+                NEW.search_vector :=
+                  setweight(to_tsvector('simple', coalesce(NEW.title, '')), 'A') ||
+                  setweight(to_tsvector('simple',
+                      coalesce(dev_name, '') || ' ' || coalesce(NEW.genre, '') || ' ' || coalesce(NEW.platform, '')), 'B');
+                RETURN NEW;
+              END;
+              $$;
+        - sql:
+            sql: |
+              CREATE TRIGGER trg_games_search_vector
+                BEFORE INSERT OR UPDATE ON games
+                FOR EACH ROW EXECUTE FUNCTION games_search_vector_update()
+      rollback:
+        - sql:
+            sql: DROP TRIGGER IF EXISTS trg_games_search_vector ON games
+        - sql:
+            sql: DROP FUNCTION IF EXISTS games_search_vector_update()
+
+  # Початкове заповнення для вже існуючих рядків: «порожній» UPDATE спрацьовує як тригер
+  # BEFORE UPDATE і обчислює вектор тією ж функцією (без дублювання формули).
+  - changeSet:
+      id: 005-backfill-search-vector
+      author: game-crud
+      changes:
+        - sql:
+            sql: UPDATE games SET title = title
+
+  - changeSet:
+      id: 005-search-vector-gin-index
+      author: game-crud
+      changes:
+        - sql:
+            sql: CREATE INDEX idx_games_search_vector ON games USING GIN (search_vector)
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_games_search_vector

@@ -1,0 +1,29 @@
+# PostgreSQL (ігри) + MongoDB (відгуки) для локального запуску застосунку.
+# Запуск:   docker compose up -d
+# Зупинка:  docker compose down        (дані лишаються у volume)
+# З нуля:   docker compose down -v     (видалити й дані — Liquibase створить усе заново)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: games-postgres
+    environment:
+      POSTGRES_DB: games
+      POSTGRES_USER: games
+      POSTGRES_PASSWORD: games
+    ports:
+      - "5432:5432"
+    volumes:
+      - games-data:/var/lib/postgresql/data
+
+  # ПЗ 2.6: документна БД для відгуків. Автентифікації немає — лише для локальної розробки.
+  mongo:
+    image: mongo:7
+    container_name: games-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - games-mongo-data:/data/db
+
+volumes:
+  games-data:
+  games-mongo-data:

@@ -1,0 +1,88 @@
+# 004 (ПЗ 2.5, самостійна робота) — виносимо розробника з рядка games.developer в окрему
+# таблицю developers і робимо зв'язок games.developer_id → developers.id.
+# Навіщо: щоб було що показувати в задачі N+1 (зв'язок @ManyToOne у сутності Game).
+#
+# Міграція ДАНИХ, а не лише схеми: існуючі 30 ігор не втрачаються. Порядок кроків важливий:
+#   1) створити developers  2) заповнити з унікальних games.developer  3) додати games.developer_id
+#   4) проставити його за назвою  5) зробити NOT NULL + FK + індекс  6) лише тепер видалити games.developer
+# Усе — НОВИМИ changeSet'ами (002 і 003 вже застосовані, їх чіпати не можна — зламається checksum).
+databaseChangeLog:
+  - changeSet:
+      id: 004-create-developers
+      author: game-crud
+      changes:
+        - createTable:
+            tableName: developers
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_developers_name
+
+  - changeSet:
+      id: 004-fill-developers-from-games
+      author: game-crud
+      changes:
+        - sql:
+            sql: INSERT INTO developers (name) SELECT DISTINCT developer FROM games ORDER BY developer
+
+  - changeSet:
+      id: 004-add-games-developer-id
+      author: game-crud
+      changes:
+        - addColumn:
+            tableName: games
+            columns:
+              - column:
+                  name: developer_id
+                  type: BIGINT
+        - sql:
+            sql: UPDATE games SET developer_id = (SELECT d.id FROM developers d WHERE d.name = games.developer)
+        - addNotNullConstraint:
+            tableName: games
+            columnName: developer_id
+            columnDataType: BIGINT
+        - addForeignKeyConstraint:
+            baseTableName: games
+            baseColumnNames: developer_id
+            referencedTableName: developers
+            referencedColumnNames: id
+            constraintName: fk_games_developer
+        - createIndex:
+            tableName: games
+            indexName: idx_games_developer_id
+            columns:
+              - column:
+                  name: developer_id
+
+  - changeSet:
+      id: 004-drop-games-developer-column
+      author: game-crud
+      changes:
+        - dropColumn:
+            tableName: games
+            columnName: developer
+
+  # VIEW games_on_sale (з 003) тепер теж віддає студію. CREATE OR REPLACE VIEW дозволяє лише
+  # ДОДАВАТИ колонки в кінець — тому developer іде останнім.
+  - changeSet:
+      id: 004-replace-games-on-sale-view
+      author: game-crud
+      changes:
+        - createView:
+            viewName: games_on_sale
+            replaceIfExists: true
+            selectQuery: >-
+              SELECT g.id, g.title, g.genre, g.price, g.cover_url, d.name AS developer
+              FROM games g JOIN developers d ON d.id = g.developer_id
+              WHERE g.price < 500
