@@ -1,0 +1,55 @@
+# 001 — таблиця games. Імена й типи колонок збігаються з анотаціями @Column у Game,
+# інакше Hibernate з ddl-auto=validate не дасть застосунку стартувати.
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-games
+      author: game-crud
+      changes:
+        - createTable:
+            tableName: games
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true          # identity-колонка → @GeneratedValue(IDENTITY)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: developer
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: release_year
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: genre
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: platform
+                  type: VARCHAR(255)
+              - column:
+                  name: price
+                  type: NUMERIC(10, 2)
+              - column:
+                  name: rating
+                  type: DOUBLE PRECISION
+              - column:
+                  name: cover_url
+                  type: VARCHAR(255)
+        - createIndex:
+            tableName: games
+            indexName: idx_games_genre
+            columns:
+              - column:
+                  name: genre
